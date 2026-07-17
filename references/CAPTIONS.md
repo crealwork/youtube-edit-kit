@@ -45,8 +45,14 @@ Cue start = first word start (mapped); end = last word end + reading tail, clamp
 ## 4. Text correctness (ASR correction dictionary)
 
 ASR mangles domain terms — an hour of Korean speech produces 30–100+ systematic
-errors (챗 피티→챗GPT, brand names, spelled-out numbers). Method:
+errors (챗 피티→챗GPT, brand names, spelled-out numbers). The reviewer is YOU,
+the agent — apply your own knowledge of the domain's proper nouns and jargon,
+and ask the user for any canonical spelling you can't verify. Method:
 
+0. Run `scripts/scan_terms.py <transcript>` — it mines mechanical candidates
+   (latin/brand tokens, inconsistent spellings, spelled acronyms, spelled-out
+   numbers, onomatopoeia) into corrections_todo.md. Hints only; it does not
+   replace the read in step 1.
 1. READ the full packed transcript; catalog every wrong form while reading.
    Fewer than 20 entries on 60+ min of domain speech means you skimmed — read again.
 2. Build an ORDERED replace list, longest/most-specific first:

@@ -38,7 +38,9 @@ approval is a violation, not initiative.
 render → lossless concat.
 
 **G4 — Captions.** references/CAPTIONS.md — read it before writing any cue.
-Corrections dictionary, output-timeline mapping, burn LAST.
+Term review first (scan_terms.py + reading; YOU are the AI reviewer for proper
+nouns/jargon/onomatopoeia — ask the user what you can't verify), then
+corrections dictionary, output-timeline mapping, burn LAST.
 
 **G5 — Shorts.** references/SHORTS.md — moment selection, hook titles,
 first-frame rule, blocking self-tests.
@@ -58,6 +60,8 @@ spot-check sync. If you wouldn't ship it, don't present it.
 6. No render before the user approves the strategy; no publish without an
    explicit per-destination "go".
 7. Verify by LOOKING at extracted frames, never by exit code alone.
+8. Captions never burn without a REVIEWED corrections.json — scan_terms.py +
+   full transcript read; empty `[]` only after the review actually happened.
 
 ## Quick reference
 
@@ -67,7 +71,7 @@ spot-check sync. If you wouldn't ship it, don't present it.
 | Full pipeline: EDL, fillers, render, burn | references/EDIT.md |
 | Caption correctness: mapping math, corrections, styles | references/CAPTIONS.md |
 | Shorts: selection, layout, hooks, first-frame rule | references/SHORTS.md |
-| Runnable CLIs (transcribe → EDL → fillers → cut → SRT → shorts) | scripts/ |
+| Runnable CLIs (transcribe → EDL → fillers → cut → terms → SRT → shorts) | scripts/ |
 
 ## Red flags — STOP, you are rationalizing
 
@@ -79,6 +83,7 @@ spot-check sync. If you wouldn't ship it, don't present it.
 | "The cut sounds fine without fades" | Pops at boundaries on headphones. 30ms afades, every edge. |
 | "User is offline, I'll just render" | Strategy confirm is blocking. Wait. |
 | "Exit code 0, ship it" | Look at the frames. Every self-test is visual. |
+| "The transcript looks clean, skip the term review" | ASR errors are systematic, not obvious. Run scan_terms.py and READ. |
 
 ## Upgrade path (optional richer skills, if installed)
 

@@ -67,9 +67,24 @@ no denoise/EQ/loudnorm unless the user opts in after an A/B sample.
 
 ## 6. Captions + SRT + chapters — full depth in CAPTIONS.md (read it first)
 
+**6a. Term review (BLOCKING — before any burn).** ASR mangles proper nouns,
+jargon, onomatopoeia, numbers. You — the agent — are the reviewer:
+
+```
+python scripts/scan_terms.py <transcript> -o corrections_todo.md
+```
+
+Read every candidate it surfaces AND the full packed transcript (the scan only
+catches mechanical patterns; pure-hangul errors like 챗 피티 only surface by
+reading). Resolve each with your own knowledge; ASK THE USER for canonical
+spellings you can't verify. Write `corrections.json` (CAPTIONS.md §4) — an empty
+`[]` is valid only after this review actually happened.
+
+**6b. Generate + burn:**
+
 ```
 python scripts/gen_srt.py <transcript> --edl <edl> -o <work>/edit/cut.srt \
-    [--corrections corrections.json] [--chapters chapters_src.txt]
+    --corrections corrections.json [--chapters chapters_src.txt]
 ```
 
 Burn (LAST, after any overlays, audio untouched):

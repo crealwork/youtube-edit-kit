@@ -25,6 +25,7 @@ order. Adopt SKILL.md's gates and hard rules as binding.
 - [scripts/gen_edl.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/gen_edl.py): silence-cut EDL, keep-windows, cut subtraction
 - [scripts/scan_fillers.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/scan_fillers.py): disfluency scan (review-first)
 - [scripts/render_cut.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/render_cut.py): per-segment render + lossless concat
+- [scripts/scan_terms.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/scan_terms.py): correction-candidate miner (proper nouns, jargon, numbers, onomatopoeia) — agent reviews, blocking before burn
 - [scripts/gen_srt.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/gen_srt.py): output-timeline SRT + chapters
 - [scripts/gen_shorts.py](https://raw.githubusercontent.com/crealwork/youtube-edit-kit/main/scripts/gen_shorts.py): vertical shorts builder (hook title + captions)
 

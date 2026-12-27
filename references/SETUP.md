@@ -30,6 +30,9 @@ libass — don't use them for burns.
 VERIFY: burn a 3s test clip → glyphs render (not boxes) at target size.
 
 ## 4. Optional upgrades (NOT required for the basic pipeline)
+- **Cohere Transcribe 2** (https://huggingface.co/CohereLabs/cohere-transcribe-2.0, 2B, Apache-2.0, 14 languages with
+  Korean) for `transcribe.py --engine cohere`: free and local, needs CUDA and 5 GB VRAM.
+  `pip install "transformers[torch,audio]>=5.27.0"` in its own venv. Long files are cut at quiet points by the script.
 - **whisper.cpp** (https://github.com/ggml-org/whisper.cpp) — alternative free
   backend; **ElevenLabs Scribe** (paid) — multi-speaker diarization + better
   verbatim fillers. Key via env `ELEVENLABS_API_KEY` only; never write the value

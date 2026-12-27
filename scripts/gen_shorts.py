@@ -10,11 +10,13 @@ Usage:
       --title "99% quit\\nright *here*" -o short_01.mp4
       [--accent "#FFD24A"] [--gap 0.9] [--crop-x -1 (center)] [--font "Pretendard"]
       [--fontsdir fonts] [--corrections corr.json] [--accent-words 99%,here]
-      [--captions-only]
+      [--captions-only] [--max-words 4]
 
 Title accent: wrap ONE span in *asterisks* — the number or the verb, never a line.
 """
 import argparse, json, os, re, subprocess, sys
+
+from caption_split import cues_on_cut
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -46,6 +48,7 @@ def main():
     ap.add_argument("--fontsdir", default=None, help="RELATIVE dir with a static bold font file")
     ap.add_argument("--corrections", default=None)
     ap.add_argument("--accent-words", default=None, help="comma list of caption tokens to color")
+    ap.add_argument("--max-words", type=int, default=None, help="most words in one cue, e.g. 4 for a fast reel")
     ap.add_argument("--crf", default="18")
     ap.add_argument("--captions-only", action="store_true", help="re-burn onto existing _raw")
     args = ap.parse_args()
@@ -117,28 +120,13 @@ def main():
         t += e - s
     total = t
 
-    def to_out(src):
-        for a, b, off in pieces:
-            if a <= src <= b:
-                return off + (src - a)
-        return None
-
-    kept = []
-    for a, b, off in pieces:
-        kept.extend(w for w in words if w["start"] >= a - 0.02 and w["end"] <= b + 0.02)
-
     chunk_chars = 13 if data.get("language") in ("ko", "ja", "zh") else 26
-    cues, cur = [], []
-    for i, w in enumerate(kept):
-        cur.append(w)
-        text = " ".join(x["text"] for x in cur)
-        nxt = kept[i + 1] if i + 1 < len(kept) else None
-        gap = (nxt["start"] - w["end"]) if nxt else 99
-        if len(text) >= chunk_chars or re.search(r"[.?!]$", w["text"]) or gap >= 0.5:
-            st, en = to_out(cur[0]["start"]), to_out(cur[-1]["end"])
-            if st is not None and en is not None and en > st:
-                cues.append([st, min(en + 0.22, total), correct(text)])
-            cur = []
+    cues = []
+    for st, en, text, _ in cues_on_cut(words, pieces, chunk_chars, 0.5, args.max_words):
+        text = correct(text)
+        cues.append([st, min(en + 0.22, total), text])
+        if len(text) > chunk_chars:
+            print(f"  TOO LONG ({len(text)} > {chunk_chars}): {text}")
     for i in range(len(cues) - 1):
         cues[i][1] = min(cues[i][1], cues[i + 1][0] - 0.02)
 

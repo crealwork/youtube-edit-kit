@@ -1,11 +1,12 @@
 """Scan disfluency cut candidates inside kept EDL ranges (conservative rules).
 
 Rules: (1) standalone fillers, (2) abandoned false starts ('--' / trailing '-'),
-(3) immediate unigram restart "X, X" (cut first), (4) bigram restart "A B, A B".
+(3) immediate unigram restart "X, X" (cut first), (4) bigram restart "A B, A B",
+(5) retake: a line said again after a pause. The earlier take goes, the last one stays.
 Emphasis words are never cut. Output is REVIEW-FIRST: read the printed context
 lines before feeding filler_cuts.json into gen_edl.py --subtract.
 
-Expected removal is small (5-30s per hour of speech). Far outside that range
+Expected removal without retakes is small (5-30s per hour of speech). Far outside that range
 means the rules misfired on this material — stop and inspect, don't apply.
 
 Usage:
@@ -13,6 +14,7 @@ Usage:
 """
 import argparse, json, re, sys
 from collections import Counter
+from difflib import SequenceMatcher
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -23,7 +25,35 @@ EMPHASIS = {"정말", "너무", "진짜", "계속", "점점", "조금씩", "충�
 
 
 def norm(t):
-    return re.sub(r"[,.?!]+$", "", t.strip()).lower()
+    return re.sub(r"[,.?!\-–—]+$", "", t.strip()).lower()
+
+
+def retakes(words, pause=0.6, window=40.0, lead=3, alike=0.75):
+    """(first, last) word indexes of every earlier take. The new take starts after a pause. The earlier one is either
+    broken off (all its words open the new take) or the same sentence with words added or left out. A sentence with
+    another word in it ("more calls" / "more reviews") is a new line and stays, so a take that swaps a word is missed."""
+    ids = [i for i, w in enumerate(words) if re.search(r"\w", w["text"])]
+    seq = [words[i] for i in ids]
+    text = [norm(w["text"]) for w in seq]
+    stop = [bool(re.search(r"[.?!]$", w["text"])) for w in seq]
+    quiet = [i == 0 or w["start"] - seq[i - 1]["end"] >= pause for i, w in enumerate(seq)]
+    starts = [i for i in range(len(seq)) if quiet[i] or stop[i - 1]]
+    out = []
+    for j in starts:
+        if not j or not quiet[j]:
+            continue
+        for i in starts:
+            n = j - i
+            if n < lead or seq[j]["start"] - seq[i]["start"] > window or text[i:i + lead] != text[j:j + lead]:
+                continue
+            old, new = text[i:j], text[j:j + n]
+            broken = len(new) == n and old[:-1] == new[:-1] and new[-1].startswith(old[-1])
+            end = next((k + 1 for k in range(j, len(seq)) if stop[k] or k + 1 == len(seq) or quiet[k + 1]), len(seq))
+            m = SequenceMatcher(None, old, text[j:end], autojunk=False)
+            if broken or m.ratio() >= alike and all(op[0] != "replace" for op in m.get_opcodes()):
+                out.append((ids[i], ids[j] - 1))
+                break
+    return out
 
 
 def main():
@@ -70,7 +100,12 @@ def main():
             ctx = " ".join(x["text"] for x in kept[max(0, i - 2):i + 6])
             cuts.append((a["start"], b["end"], "restart-2", a["text"] + " " + b["text"], ctx))
 
-    cuts.sort()
+    for a, b in retakes(kept):
+        line = " ".join(x["text"] for x in kept[a:b + 1])
+        after = " ".join(x["text"] for x in kept[b + 1:b + 9])
+        cuts.append((kept[a]["start"], kept[b]["end"], "retake", line, f"kept: {after}"))
+
+    cuts.sort(key=lambda c: (c[0], -c[1]))      # a retake swallows the fillers inside it
     ded = []
     for c in cuts:
         if ded and c[0] < ded[-1][1]:

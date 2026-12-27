@@ -7,19 +7,20 @@ an edited file. Corrections apply AFTER chunking, to every surface.
 Usage:
   python gen_srt.py <transcript.json> --edl <edl.json> [-o cut.srt]
       [--offset 0.0]            # leading content (intro card) before segment 1
-      [--chunk-chars N]         # cue close length; default 26 CJK / 42 Latin
+      [--chunk-chars N]         # longest cue; default 26 CJK / 42 Latin. Cues break by meaning
       [--corrections corr.json] # ordered [["wrong","right"], ...] longest-first
       [--chapters chapters_src.txt]  # lines: "<src_seconds> <label>" -> chapters.txt
 """
-import argparse, json, os, re, sys
+import argparse, json, os, sys
+
+from caption_split import cues_on_cut
 
 sys.stdout.reconfigure(encoding="utf-8")
 
 
 def srt_time(x):
-    h = int(x // 3600); m = int(x % 3600 // 60); s = int(x % 60)
-    ms = int(round((x - int(x)) * 1000))
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+    ms = max(0, round(x * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
 def main():
@@ -61,31 +62,14 @@ def main():
                 return off + (src - a)
         return None
 
-    def piece_out_end(src):
-        for a, b, off in pieces:
-            if a <= src <= b:
-                return off + (b - a)
-        return None
-
-    # words inside kept pieces only — cut words vanish from captions too
-    kept = []
-    for a, b, off in pieces:
-        kept.extend(w for w in words if w["start"] >= a - 0.02 and w["end"] <= b + 0.02)
-
-    subs, cur = [], []
-    for i, w in enumerate(kept):
-        cur.append(w)
-        text = " ".join(x["text"] for x in cur)
-        nxt = kept[i + 1] if i + 1 < len(kept) else None
-        gap = (nxt["start"] - w["end"]) if nxt else 99
-        if len(text) >= chunk_chars or re.search(r"[.?!]$", w["text"]) or gap >= 0.7:
-            st = to_out(cur[0]["start"])
-            en = to_out(cur[-1]["end"])
-            if st is not None and en is not None and en > st:
-                # +0.25s reading tail, clamped inside the piece (never cross a cut)
-                pe = piece_out_end(cur[-1]["end"]) or en
-                subs.append([st, min(en + 0.25, st + 7.0, pe), correct(text)])
-            cur = []
+    # only words inside kept pieces: cut words vanish from the captions too
+    subs, long = [], []
+    for st, en, text, pe in cues_on_cut(words, pieces, chunk_chars, 0.7):
+        text = correct(text)
+        # +0.25s reading tail, clamped inside the piece (never cross a cut)
+        subs.append([st, max(en, min(en + 0.25, st + 7.0, pe)), text])
+        if len(text) > chunk_chars:
+            long.append(text)
 
     # overlap clamping
     for i in range(len(subs) - 1):
@@ -95,6 +79,8 @@ def main():
         for i, (st, en, text) in enumerate(subs, 1):
             f.write(f"{i}\n{srt_time(st)} --> {srt_time(en)}\n{text}\n\n")
     print(f"SRT: {len(subs)} cues -> {args.out}")
+    for text in long:  # a correction can make a cue longer than the limit
+        print(f"  TOO LONG ({len(text)} > {chunk_chars}): {text}")
 
     if args.chapters:
         out_ch = os.path.join(os.path.dirname(os.path.abspath(args.out)) or ".", "chapters.txt")

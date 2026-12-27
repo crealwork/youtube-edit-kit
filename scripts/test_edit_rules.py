@@ -3,7 +3,7 @@ import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import caption_split
-from caption_split import split_cues
+from caption_split import cues_on_cut, split_cues
 from scan_fillers import retakes
 
 
@@ -33,7 +33,8 @@ class Captions(unittest.TestCase):
         self.assertEqual(cues("사고는 막을 수 있어요 판단은 사람이 하는 거예요", 26), ["사고는 막을 수 있어요", "판단은 사람이 하는 거예요"])
 
     def test_korean_noun_that_ends_like_a_verb(self):
-        self.assertEqual(cues("이건 꼭 필요 합니다", 26), ["이건 꼭 필요 합니다"])
+        for line in ("이건 꼭 필요 합니다", "시간 소요 시간은 줄어요", "먼저 개요 부터 볼게요"):
+            self.assertEqual(cues(line, 26), [line])
 
     def test_english_does_not_end_on_a_small_word(self):
         got = cues("We are a growth agency for small business.", 26)
@@ -50,6 +51,19 @@ class Captions(unittest.TestCase):
         self.assertEqual(cues("one two three four", 42, pauses=(2,)), ["one two", "three four"])
 
 
+class Cut(unittest.TestCase):
+    def test_a_piece_that_is_moved_or_used_twice(self):
+        w = words("one two three four five six")                      # 0.32 s per word
+        got = cues_on_cut(w, [(1.28, 1.95, 0.0), (0.0, 0.65, 0.67), (1.28, 1.95, 1.32), (0.62, 1.29, 1.99)], 42, 0.4)
+        self.assertEqual([c[2] for c in got], ["five six", "one two", "five six", "three four"])
+        self.assertTrue(all(st < en <= end + 1e-6 for st, en, _, end in got))
+        self.assertEqual(got, sorted(got))
+
+    def test_a_removed_filler_does_not_end_a_cue(self):
+        w = words("fix the uh button")
+        self.assertEqual([c[2] for c in cues_on_cut(w, [(0, 0.64, 0), (0.96, 1.3, 0.64)], 42, 0.7)], ["fix the button"])
+
+
 class Retakes(unittest.TestCase):
     def test_last_take_stays(self):
         w = words("We make the content for you and the We make the content for you and the ads. Next line here.", pauses=(8,))
@@ -63,6 +77,17 @@ class Retakes(unittest.TestCase):
     def test_same_opening_is_not_a_retake(self):
         w = words("If you want more calls fix the button. If you want more reviews ask every happy customer today.", pauses=(8,))
         self.assertEqual(retakes(w), [])
+
+    def test_lines_that_differ_in_one_word_all_stay(self):
+        for text, at in (("We help dentists get more calls. We help dentists get more reviews. We help dentists get more bookings.", (6, 12)),
+                         ("you need to fix the button you need to fix the form", (6,)),
+                         ("If you want more calls fix the button. If you want more reviews fix the button.", (8,)),
+                         ("... -- ... one ... -- ... two", (4,))):
+            self.assertEqual(retakes(words(text, pauses=at)), [], text)
+
+    def test_the_same_sentence_with_words_added(self):
+        w = words("You can fix the button today. You can fix the big button today.", pauses=(6,))
+        self.assertEqual(retakes(w), [(0, 5)])
 
     def test_no_pause_no_retake(self):
         self.assertEqual(retakes(words("day by day by day by day by day by day")), [])

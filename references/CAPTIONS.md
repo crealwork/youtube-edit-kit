@@ -36,7 +36,8 @@ out_time = word.t - piece.src_start + piece.out_offset   (only if word inside th
 ## 3. Chunking (what one cue contains)
 
 Break by meaning, never by counting characters. `scripts/caption_split.py` does it for both generators:
-- a cue ends at a sentence end (`.?!`, or a Korean 요/니다/죠 ending) or a pause ≥ 0.7s (full) / 0.5s (shorts)
+- a cue ends at a sentence end (`.?!`, or a Korean 요/니다/죠 ending) or a pause ≥ 0.7s (full) / 0.5s (shorts), and
+  never joins two places of the recording when the EDL moves a piece or uses it twice
 - a run that is still too long is divided at the best phrase break: before "and / for / that…", after a Korean clause
   ending; never between a word and what it belongs to ("안 / 나는", "the / button", "42 / reels")
 - length is only a limit: 26 chars (CJK full video) / 13 (CJK shorts) / 42 (Latin full) / 26 (Latin shorts)

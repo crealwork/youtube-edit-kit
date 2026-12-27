@@ -13,15 +13,14 @@ Usage:
 """
 import argparse, json, os, sys
 
-from caption_split import split_cues
+from caption_split import cues_on_cut
 
 sys.stdout.reconfigure(encoding="utf-8")
 
 
 def srt_time(x):
-    h = int(x // 3600); m = int(x % 3600 // 60); s = int(x % 60)
-    ms = int(round((x - int(x)) * 1000))
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+    ms = max(0, round(x * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
 def main():
@@ -63,26 +62,12 @@ def main():
                 return off + (src - a)
         return None
 
-    def piece_out_end(src):
-        for a, b, off in pieces:
-            if a <= src <= b:
-                return off + (b - a)
-        return None
-
-    # words inside kept pieces only — cut words vanish from captions too
-    kept = []
-    for a, b, off in pieces:
-        kept.extend(w for w in words if w["start"] >= a - 0.02 and w["end"] <= b + 0.02)
-
+    # only words inside kept pieces: cut words vanish from the captions too
     subs, long = [], []
-    for cur in split_cues(kept, chunk_chars, 0.7):
-        text = correct(" ".join(x["text"] for x in cur))
-        st, en = to_out(cur[0]["start"]), to_out(cur[-1]["end"])
-        if st is None or en is None or en <= st:
-            continue
+    for st, en, text, pe in cues_on_cut(words, pieces, chunk_chars, 0.7):
+        text = correct(text)
         # +0.25s reading tail, clamped inside the piece (never cross a cut)
-        pe = piece_out_end(cur[-1]["end"]) or en
-        subs.append([st, min(en + 0.25, st + 7.0, pe), text])
+        subs.append([st, max(en, min(en + 0.25, st + 7.0, pe)), text])
         if len(text) > chunk_chars:
             long.append(text)
 

@@ -28,24 +28,30 @@ def norm(t):
     return re.sub(r"[,.?!]+$", "", t.strip()).lower()
 
 
-def retakes(words, pause=0.6, window=40.0, lead=3, alike=0.6):
-    """(first, last) word indexes of every earlier take. A take starts after a pause (or at the start) and repeats
-    the first `lead` words of a later line; both takes must be alike as a whole, so a repeated opening is not a retake."""
-    starts = [i for i, w in enumerate(words) if i == 0 or w["start"] - words[i - 1]["end"] >= pause
-              or re.search(r"[.?!]$", words[i - 1]["text"])]
-    text = [norm(w["text"]) for w in words]
+def retakes(words, pause=0.6, window=40.0, lead=3, alike=0.75):
+    """(first, last) word indexes of every earlier take. The new take starts after a pause. The earlier one is either
+    broken off (all its words open the new take) or the same sentence with words added or left out. A sentence with
+    another word in it ("more calls" / "more reviews") is a new line and stays, so a take that swaps a word is missed."""
+    ids = [i for i, w in enumerate(words) if re.search(r"\w", w["text"])]
+    seq = [words[i] for i in ids]
+    text = [norm(w["text"]) for w in seq]
+    stop = [bool(re.search(r"[.?!]$", w["text"])) for w in seq]
+    quiet = [i == 0 or w["start"] - seq[i - 1]["end"] >= pause for i, w in enumerate(seq)]
+    starts = [i for i in range(len(seq)) if quiet[i] or stop[i - 1]]
     out = []
     for j in starts:
-        if j and words[j]["start"] - words[j - 1]["end"] < pause:
-            continue                                                 # the speaker did not stop before the new take
+        if not j or not quiet[j]:
+            continue
         for i in starts:
-            if i >= j or words[j]["start"] - words[i]["start"] > window:
-                continue
             n = j - i
-            if text[i:i + lead] != text[j:j + lead] or len(text[j:j + lead]) < lead:
+            if n < lead or seq[j]["start"] - seq[i]["start"] > window or text[i:i + lead] != text[j:j + lead]:
                 continue
-            if SequenceMatcher(None, text[i:j], text[j:j + n], autojunk=False).ratio() >= alike:
-                out.append((i, j - 1))
+            old, new = text[i:j], text[j:j + n]
+            broken = len(new) == n and old[:-1] == new[:-1] and new[-1].startswith(old[-1])
+            end = next((k + 1 for k in range(j, len(seq)) if stop[k] or k + 1 == len(seq) or quiet[k + 1]), len(seq))
+            m = SequenceMatcher(None, old, text[j:end], autojunk=False)
+            if broken or m.ratio() >= alike and all(op[0] != "replace" for op in m.get_opcodes()):
+                out.append((ids[i], ids[j] - 1))
                 break
     return out
 

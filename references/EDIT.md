@@ -18,6 +18,11 @@ an unchanged file; never phrase/SRT mode (it collapses the inter-word gap data t
 drives every cut). READ the entire packed transcript before cutting — cut decisions
 come from reading, not from heuristics.
 
+With an NVIDIA GPU (5 GB VRAM), prefer `--engine cohere --language <code>` (SETUP.md §4). On our own recordings its
+word starts were closer to the sound (words after a silence that were off by more than 150 ms: Korean 107 s 1 of 34, large-v3 24; English 7 min 18 of 132, large-v3 35) and
+it kept full punctuation, which both the cuts and the caption breaks need. The words themselves are about as good:
+it also misspells product names, so the term review stays. Read the packed view for a stumble it tidied away.
+
 Whisper caveat: it normalizes some fillers away and drifts more than paid ASR.
 The edge padding below absorbs the drift; if the recording has multiple speakers
 or heavy domain-term errors, offer the Scribe upgrade (SETUP.md §4).
@@ -56,7 +61,8 @@ retakes — far outside that range means the rules misfired; stop and inspect.
 
 Retakes: when a line is said again after a pause, the earlier take goes and the last one
 stays. Tell the speaker before recording: on a mistake, stop for one beat, then say the
-whole line again. A retake with different words is not found by code; look for it when
+whole line again. Code finds a line that was broken off, or the same line with words added
+or left out. A line with one word changed looks like a new line, so look for that one when
 you read the transcript.
 
 ## 5. Render the cut

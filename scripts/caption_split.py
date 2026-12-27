@@ -22,7 +22,7 @@ KO_BOUND = re.compile(r"^(것|거|게|건|걸|수|때|줄|적|뿐|만큼|대로|
                       r"(이|가|은|는|을|를|도|만|에|의|이에요|예요|입니다|이다)?[.,?!]?$")
 KO_AUX = re.compile(r"^(있|없|않|못|싶|보|봐|봤|주|줘|줬|드|돼|됐|해|했|하|버|놓|두|둬|아니|아닐|아닙)")
 KO_CLAUSE = re.compile(r"(고|며|면|서|니까|는데|은데|지만|도록|려고|거나|든지|다가|자마자)$")
-KO_SENT = re.compile(r"(?<![필중주수긴])(요|죠|니다)$")          # a sentence end even when the transcript has no full stop
+KO_SENT = re.compile(r"(?<![필중주수긴소개강동민])(요|죠|니다)$")    # a sentence end even without a full stop; not 필요, 소요, 개요
 KO_ADNOMINAL = re.compile(r"(하는|되는|있는|없는|보는|쓰는|묻는|나는|오는|가는|주는|받는|만드는|의|한|된|할|될|운|던|온|간|본|쓴|준|"
                           r"매일|처음|다시|안|더|꼭|이|그|저|이런|그런|어떤|모든|새|첫)$")
 
@@ -125,6 +125,24 @@ def _divide(run, limit):
         cues.append(run[i:j])
         j = i
     return cues[::-1]
+
+
+def cues_on_cut(words, pieces, max_chars, gap):
+    """Cues on the clock of the edited film: [start, end, text, end of the piece]. pieces: (src start, src end, out start)
+    in film order. A piece may be moved or used twice, so every word gets its time from the piece it is played in, and
+    a cue never joins two places of the recording. A removed breath or filler (jump shorter than `gap`) does not end a cue."""
+    runs, prev = [], None
+    for a, b, off in pieces:
+        for w in words:
+            if w["start"] < a - 0.02 or w["end"] > b + 0.02:
+                continue
+            if prev is None or not -0.05 <= w["start"] - prev < gap:
+                runs.append([])
+            prev = w["end"]
+            runs[-1].append({"text": w["text"], "start": off + max(0.0, w["start"] - a),
+                             "end": off + min(b, w["end"]) - a, "piece_end": off + b - a})
+    return [[c[0]["start"], c[-1]["end"], " ".join(w["text"] for w in c), c[-1]["piece_end"]]
+            for run in runs for c in split_cues(run, max_chars, gap)]
 
 
 def split_cues(words, max_chars, gap):

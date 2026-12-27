@@ -94,8 +94,8 @@ def _en_cost(word, nxt):
     return 3 if n == "of" else 1 if n in EN_START else 5
 
 
-def _divide(run, limit):
-    """Cheapest division of one run into cues of at most `limit` characters."""
+def _divide(run, limit, most=None):
+    """Cheapest division of one run into cues of at most `limit` characters (and `most` words)."""
     texts = [w["text"] for w in run]
     tags = _ko_tags(texts) if any(HANGUL.search(t) for t in texts) else None
     n = len(run)
@@ -113,7 +113,7 @@ def _divide(run, limit):
     for j in range(1, n + 1):
         for i in range(j - 1, -1, -1):
             size = len(" ".join(texts[i:j]))
-            if size > limit and j - i > 1:
+            if j - i > 1 and (size > limit or most and j - i > most):
                 break
             short = 4.0 * max(0.0, 0.35 - size / limit) / 0.35       # no one-word orphans
             c = best[i][0] + 2 + short + (cost_after[j - 1] if j < n else 0)
@@ -127,7 +127,7 @@ def _divide(run, limit):
     return cues[::-1]
 
 
-def cues_on_cut(words, pieces, max_chars, gap):
+def cues_on_cut(words, pieces, max_chars, gap, max_words=None):
     """Cues on the clock of the edited film: [start, end, text, end of the piece]. pieces: (src start, src end, out start)
     in film order. A piece may be moved or used twice, so every word gets its time from the piece it is played in, and
     a cue never joins two places of the recording. A removed breath or filler (jump shorter than `gap`) does not end a cue."""
@@ -142,16 +142,16 @@ def cues_on_cut(words, pieces, max_chars, gap):
             runs[-1].append({"text": w["text"], "start": off + max(0.0, w["start"] - a),
                              "end": off + min(b, w["end"]) - a, "piece_end": off + b - a})
     return [[c[0]["start"], c[-1]["end"], " ".join(w["text"] for w in c), c[-1]["piece_end"]]
-            for run in runs for c in split_cues(run, max_chars, gap)]
+            for run in runs for c in split_cues(run, max_chars, gap, max_words) if c[-1]["end"] > c[0]["start"]]
 
 
-def split_cues(words, max_chars, gap):
+def split_cues(words, max_chars, gap, max_words=None):
     """words: [{'text','start','end'}, ...] on one clock. Returns a list of word lists, one per cue."""
     cues, run = [], []
     for i, w in enumerate(words):
         run.append(w)
         nxt = words[i + 1] if i + 1 < len(words) else None
         if nxt is None or SENT_END.search(w["text"]) or KO_SENT.search(w["text"]) or nxt["start"] - w["end"] >= gap:
-            cues += _divide(run, max_chars)
+            cues += _divide(run, max_chars, max_words)
             run = []
     return cues

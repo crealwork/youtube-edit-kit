@@ -47,6 +47,12 @@ class Captions(unittest.TestCase):
             self.assertLessEqual(max(map(len, got)), limit)
             self.assertEqual(" ".join(got), text)
 
+    def test_word_limit_for_reels(self):
+        text = "People book when the button is easy to find and the page is fast."
+        got = [[w["text"] for w in c] for c in split_cues(words(text), 26, 0.7, 4)]
+        self.assertLessEqual(max(map(len, got)), 4)
+        self.assertEqual(" ".join(sum(got, [])), text)
+
     def test_pause_ends_a_cue(self):
         self.assertEqual(cues("one two three four", 42, pauses=(2,)), ["one two", "three four"])
 
@@ -68,6 +74,11 @@ class Retakes(unittest.TestCase):
     def test_last_take_stays(self):
         w = words("We make the content for you and the We make the content for you and the ads. Next line here.", pauses=(8,))
         self.assertEqual(retakes(w), [(0, 7)])
+
+    def test_a_word_broken_off_with_a_dash(self):
+        for cut in ("con-", "for--"):
+            w = words(f"We make the {cut} We make the {'content' if cut == 'con-' else 'for'} you need.", pauses=(4,))
+            self.assertEqual(retakes(w), [(0, 3)], cut)
 
     def test_three_takes_leave_one(self):
         w = words("예약 버튼이 안 보이면 예약 버튼이 안 보이면 다 예약 버튼이 안 보이면 다 나가요.", pauses=(4, 9))

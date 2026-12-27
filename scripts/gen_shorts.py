@@ -10,7 +10,7 @@ Usage:
       --title "99% quit\\nright *here*" -o short_01.mp4
       [--accent "#FFD24A"] [--gap 0.9] [--crop-x -1 (center)] [--font "Pretendard"]
       [--fontsdir fonts] [--corrections corr.json] [--accent-words 99%,here]
-      [--captions-only]
+      [--captions-only] [--max-words 4]
 
 Title accent: wrap ONE span in *asterisks* — the number or the verb, never a line.
 """
@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--fontsdir", default=None, help="RELATIVE dir with a static bold font file")
     ap.add_argument("--corrections", default=None)
     ap.add_argument("--accent-words", default=None, help="comma list of caption tokens to color")
+    ap.add_argument("--max-words", type=int, default=None, help="most words in one cue, e.g. 4 for a fast reel")
     ap.add_argument("--crf", default="18")
     ap.add_argument("--captions-only", action="store_true", help="re-burn onto existing _raw")
     args = ap.parse_args()
@@ -121,7 +122,7 @@ def main():
 
     chunk_chars = 13 if data.get("language") in ("ko", "ja", "zh") else 26
     cues = []
-    for st, en, text, _ in cues_on_cut(words, pieces, chunk_chars, 0.5):
+    for st, en, text, _ in cues_on_cut(words, pieces, chunk_chars, 0.5, args.max_words):
         text = correct(text)
         cues.append([st, min(en + 0.22, total), text])
         if len(text) > chunk_chars:

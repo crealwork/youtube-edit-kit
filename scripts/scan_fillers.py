@@ -25,7 +25,7 @@ EMPHASIS = {"정말", "너무", "진짜", "계속", "점점", "조금씩", "충�
 
 
 def norm(t):
-    return re.sub(r"[,.?!]+$", "", t.strip()).lower()
+    return re.sub(r"[,.?!\-–—]+$", "", t.strip()).lower()
 
 
 def retakes(words, pause=0.6, window=40.0, lead=3, alike=0.75):

@@ -50,9 +50,14 @@ python scripts/gen_edl.py <transcript> --source <src> --subtract filler_cuts.jso
 ```
 
 Rules: standalone fillers (KR 어/음 + EN uh/um; dur ≥ 0.12s, gapped), `--` false
-starts, comma-restarts (uni+bigram), emphasis whitelist. REVIEW the printed context
-lines before applying. Expected 5–30s removed per hour of speech — far outside that
-range means the rules misfired; stop and inspect.
+starts, comma-restarts (uni+bigram), emphasis whitelist, and retakes. REVIEW the printed
+context lines before applying. Expected 5–30s removed per hour of speech without
+retakes — far outside that range means the rules misfired; stop and inspect.
+
+Retakes: when a line is said again after a pause, the earlier take goes and the last one
+stays. Tell the speaker before recording: on a mistake, stop for one beat, then say the
+whole line again. A retake with different words is not found by code; look for it when
+you read the transcript.
 
 ## 5. Render the cut
 

@@ -1,11 +1,12 @@
 """Scan disfluency cut candidates inside kept EDL ranges (conservative rules).
 
 Rules: (1) standalone fillers, (2) abandoned false starts ('--' / trailing '-'),
-(3) immediate unigram restart "X, X" (cut first), (4) bigram restart "A B, A B".
+(3) immediate unigram restart "X, X" (cut first), (4) bigram restart "A B, A B",
+(5) retake: a line said again after a pause. The earlier take goes, the last one stays.
 Emphasis words are never cut. Output is REVIEW-FIRST: read the printed context
 lines before feeding filler_cuts.json into gen_edl.py --subtract.
 
-Expected removal is small (5-30s per hour of speech). Far outside that range
+Expected removal without retakes is small (5-30s per hour of speech). Far outside that range
 means the rules misfired on this material — stop and inspect, don't apply.
 
 Usage:
@@ -13,6 +14,7 @@ Usage:
 """
 import argparse, json, re, sys
 from collections import Counter
+from difflib import SequenceMatcher
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -24,6 +26,28 @@ EMPHASIS = {"정말", "너무", "진짜", "계속", "점점", "조금씩", "충�
 
 def norm(t):
     return re.sub(r"[,.?!]+$", "", t.strip()).lower()
+
+
+def retakes(words, pause=0.6, window=40.0, lead=3, alike=0.6):
+    """(first, last) word indexes of every earlier take. A take starts after a pause (or at the start) and repeats
+    the first `lead` words of a later line; both takes must be alike as a whole, so a repeated opening is not a retake."""
+    starts = [i for i, w in enumerate(words) if i == 0 or w["start"] - words[i - 1]["end"] >= pause
+              or re.search(r"[.?!]$", words[i - 1]["text"])]
+    text = [norm(w["text"]) for w in words]
+    out = []
+    for j in starts:
+        if j and words[j]["start"] - words[j - 1]["end"] < pause:
+            continue                                                 # the speaker did not stop before the new take
+        for i in starts:
+            if i >= j or words[j]["start"] - words[i]["start"] > window:
+                continue
+            n = j - i
+            if text[i:i + lead] != text[j:j + lead] or len(text[j:j + lead]) < lead:
+                continue
+            if SequenceMatcher(None, text[i:j], text[j:j + n], autojunk=False).ratio() >= alike:
+                out.append((i, j - 1))
+                break
+    return out
 
 
 def main():
@@ -70,7 +94,12 @@ def main():
             ctx = " ".join(x["text"] for x in kept[max(0, i - 2):i + 6])
             cuts.append((a["start"], b["end"], "restart-2", a["text"] + " " + b["text"], ctx))
 
-    cuts.sort()
+    for a, b in retakes(kept):
+        line = " ".join(x["text"] for x in kept[a:b + 1])
+        after = " ".join(x["text"] for x in kept[b + 1:b + 9])
+        cuts.append((kept[a]["start"], kept[b]["end"], "retake", line, f"kept: {after}"))
+
+    cuts.sort(key=lambda c: (c[0], -c[1]))      # a retake swallows the fillers inside it
     ded = []
     for c in cuts:
         if ded and c[0] < ded[-1][1]:

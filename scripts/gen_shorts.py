@@ -16,6 +16,8 @@ Title accent: wrap ONE span in *asterisks* — the number or the verb, never a l
 """
 import argparse, json, os, re, subprocess, sys
 
+from caption_split import split_cues
+
 sys.stdout.reconfigure(encoding="utf-8")
 
 W, H = 1080, 1920
@@ -128,17 +130,14 @@ def main():
         kept.extend(w for w in words if w["start"] >= a - 0.02 and w["end"] <= b + 0.02)
 
     chunk_chars = 13 if data.get("language") in ("ko", "ja", "zh") else 26
-    cues, cur = [], []
-    for i, w in enumerate(kept):
-        cur.append(w)
-        text = " ".join(x["text"] for x in cur)
-        nxt = kept[i + 1] if i + 1 < len(kept) else None
-        gap = (nxt["start"] - w["end"]) if nxt else 99
-        if len(text) >= chunk_chars or re.search(r"[.?!]$", w["text"]) or gap >= 0.5:
-            st, en = to_out(cur[0]["start"]), to_out(cur[-1]["end"])
-            if st is not None and en is not None and en > st:
-                cues.append([st, min(en + 0.22, total), correct(text)])
-            cur = []
+    cues = []
+    for cur in split_cues(kept, chunk_chars, 0.5):
+        text = correct(" ".join(x["text"] for x in cur))
+        st, en = to_out(cur[0]["start"]), to_out(cur[-1]["end"])
+        if st is not None and en is not None and en > st:
+            cues.append([st, min(en + 0.22, total), text])
+            if len(text) > chunk_chars:
+                print(f"  TOO LONG ({len(text)} > {chunk_chars}): {text}")
     for i in range(len(cues) - 1):
         cues[i][1] = min(cues[i][1], cues[i + 1][0] - 0.02)
 
